@@ -1,0 +1,1747 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dan Nail - 智慧美甲與 AR 預約體驗平台</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Google Fonts Noto Sans TC & Playfair Display -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&family=Playfair+Display:ital,wght@0,600;1,400&display=swap" rel="stylesheet">
+    <!-- 引入 Font Awesome 圖示 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'oatmeal': '#D2B48C',       /* 主色：燕麥奶茶 */
+                        'oatmeal-light': '#F7F4EF', /* 輔助色：杏仁白 */
+                        'caramel': '#7A5C43',       /* 強調色：焦糖栗子 */
+                        'caramel-dark': '#563F2E',  /* 深焦糖 */
+                        'charcoal': '#2C2A29',      /* 深色字 */
+                        'dusty-rose': '#E6C5C3',    /* 乾燥玫瑰 */
+                    },
+                    fontFamily: {
+                        sans: ['Noto Sans TC', 'sans-serif'],
+                        serif: ['Playfair Display', 'serif', 'Noto Sans TC'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* 隱藏滾動條但保持滾動功能 */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        /* 平滑過渡 */
+        .view-transition { transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+        /* AR 指甲呼吸光暈 */
+        @keyframes nail-glow {
+            0%, 100% { filter: drop-shadow(0 0 2px rgba(210, 180, 140, 0.6)); }
+            50% { filter: drop-shadow(0 0 8px rgba(210, 180, 140, 0.9)); }
+        }
+        .glow-nail { animation: nail-glow 2s infinite; }
+    </style>
+</head>
+<body class="bg-gray-100 font-sans text-charcoal min-h-screen flex items-center justify-center p-0 sm:p-4">
+
+    <!-- 模擬手機外殼容器 (Mobile Viewport) -->
+    <div id="app-container" class="w-full max-w-md bg-white shadow-2xl min-h-screen sm:min-h-[850px] sm:rounded-3xl flex flex-col relative overflow-hidden border border-gray-100">
+        
+        <!-- 頂部手機資訊列模擬 (僅在桌面視窗美化) -->
+        <div class="hidden sm:flex justify-between items-center px-6 py-2 bg-neutral-900 text-white text-xs rounded-t-3xl select-none">
+            <span class="font-medium">14:50</span>
+            <div class="flex items-center space-x-1.5">
+                <i class="fa-solid fa-signal"></i>
+                <i class="fa-solid fa-wifi"></i>
+                <i class="fa-solid fa-battery-three-quarters"></i>
+            </div>
+        </div>
+
+        <!-- 1. 頂部導覽列 (Header) -->
+        <header id="main-header" class="px-5 pt-4 pb-2 flex justify-between items-center bg-white/95 backdrop-blur-md sticky top-0 z-40 transition-all">
+            <div class="flex items-center space-x-1 cursor-pointer hover:opacity-80" onclick="toggleRegionModal()">
+                <i class="fa-solid fa-location-dot text-sm text-caramel"></i>
+                <span id="current-region" class="text-sm font-semibold text-caramel">雙北地區</span>
+                <i class="fa-solid fa-chevron-down text-[10px] text-caramel"></i>
+            </div>
+            <h1 class="text-xl font-bold tracking-widest text-caramel font-serif" onclick="navigateTo('home')">Dan Nail</h1>
+            <div class="flex space-x-4 text-gray-500">
+                <button class="relative hover:text-caramel transition" onclick="toggleNotifications()">
+                    <i class="fa-regular fa-bell text-xl"></i>
+                    <span id="notif-badge" class="absolute -top-1 -right-1 bg-red-500 text-[9px] text-white rounded-full w-4 h-4 flex items-center justify-center font-bold">2</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- 彈窗：地區選擇 -->
+        <div id="region-modal" class="hidden absolute inset-0 bg-black/50 z-50 flex items-end transition-all">
+            <div class="bg-white w-full rounded-t-3xl p-6 space-y-4 max-h-[70%] overflow-y-auto">
+                <div class="flex justify-between items-center border-b pb-3">
+                    <h4 class="font-bold text-gray-800">選擇美甲服務區域</h4>
+                    <button onclick="toggleRegionModal()"><i class="fa-solid fa-xmark text-gray-400 text-lg"></i></button>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <button onclick="selectRegion('雙北地區')" class="p-3 rounded-xl border border-oatmeal bg-oatmeal-light text-caramel font-medium text-sm text-left">雙北地區</button>
+                    <button onclick="selectRegion('台中市')" class="p-3 rounded-xl border border-gray-100 hover:border-oatmeal hover:bg-oatmeal-light text-gray-600 hover:text-caramel font-medium text-sm text-left transition">台中地區</button>
+                    <button onclick="selectRegion('高雄市')" class="p-3 rounded-xl border border-gray-100 hover:border-oatmeal hover:bg-oatmeal-light text-gray-600 hover:text-caramel font-medium text-sm text-left transition">高雄地區</button>
+                    <button onclick="selectRegion('桃園市')" class="p-3 rounded-xl border border-gray-100 hover:border-oatmeal hover:bg-oatmeal-light text-gray-600 hover:text-caramel font-medium text-sm text-left transition">桃園地區</button>
+                    <button onclick="selectRegion('新竹市')" class="p-3 rounded-xl border border-gray-100 hover:border-oatmeal hover:bg-oatmeal-light text-gray-600 hover:text-caramel font-medium text-sm text-left transition">新竹地區</button>
+                    <button onclick="selectRegion('台南市')" class="p-3 rounded-xl border border-gray-100 hover:border-oatmeal hover:bg-oatmeal-light text-gray-600 hover:text-caramel font-medium text-sm text-left transition">台南地區</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 彈窗：即時通知 -->
+        <div id="notification-panel" class="hidden absolute top-14 right-4 bg-white shadow-xl rounded-2xl w-72 p-4 border border-gray-100 z-50 space-y-3">
+            <div class="flex justify-between items-center border-b pb-2">
+                <span class="font-bold text-sm text-charcoal">最新通知</span>
+                <button onclick="clearNotifications()" class="text-xs text-gray-400 hover:text-caramel">全部標為已讀</button>
+            </div>
+            <div class="space-y-3 max-h-60 overflow-y-auto" id="notification-list">
+                <div class="flex items-start space-x-2 text-xs border-b pb-2 border-gray-50">
+                    <div class="bg-oatmeal-light text-caramel p-1.5 rounded-full"><i class="fa-solid fa-gift"></i></div>
+                    <div>
+                        <p class="font-medium text-gray-800">🎉 首註冊好禮</p>
+                        <p class="text-gray-400 mt-0.5">恭喜獲得 150 元美甲體驗折價券！</p>
+                        <span class="text-[10px] text-gray-300">5 分鐘前</span>
+                    </div>
+                </div>
+                <div class="flex items-start space-x-2 text-xs">
+                    <div class="bg-pink-100 text-pink-600 p-1.5 rounded-full"><i class="fa-solid fa-sparkles"></i></div>
+                    <div>
+                        <p class="font-medium text-gray-800">✨ AR 試甲大改版</p>
+                        <p class="text-gray-400 mt-0.5">3D 極光貓眼與立體微瑕暈染新上架，立即體驗！</p>
+                        <span class="text-[10px] text-gray-300">2 小時前</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 主內容滾動區 -->
+        <main class="flex-1 overflow-y-auto pb-24 no-scrollbar">
+
+            <!-- ================= HOME VIEW (首頁) ================= -->
+            <div id="view-home" class="view-panel px-5 space-y-6">
+                <!-- 2. 極簡搜尋與篩選列 -->
+                <div class="mt-2">
+                    <div class="relative flex items-center bg-oatmeal-light rounded-full px-4 py-3 shadow-inner">
+                        <i class="fa-solid fa-magnifying-glass text-gray-400 mr-3"></i>
+                        <input type="text" id="home-search" oninput="filterHomeContent()" placeholder="搜尋美甲師、工作室或風格..." class="bg-transparent w-full text-sm outline-none placeholder-gray-400">
+                    </div>
+                    <!-- 橫向滑動熱門標籤 -->
+                    <div class="flex space-x-2 mt-3 overflow-x-auto no-scrollbar py-1">
+                        <span id="tag-all" onclick="filterByTag('全部')" class="bg-caramel text-white text-xs px-4 py-1.5 rounded-full whitespace-nowrap shadow-sm cursor-pointer transition">#全部</span>
+                        <span id="tag-glass" onclick="filterByTag('日系')" class="bg-white border border-gray-200 text-gray-600 text-xs px-4 py-1.5 rounded-full whitespace-nowrap cursor-pointer hover:border-oatmeal hover:text-caramel transition">#日系暈染</span>
+                        <span id="tag-french" onclick="filterByTag('法式')" class="bg-white border border-gray-200 text-gray-600 text-xs px-4 py-1.5 rounded-full whitespace-nowrap cursor-pointer hover:border-oatmeal hover:text-caramel transition">#法式極簡</span>
+                        <span id="tag-cateye" onclick="filterByTag('貓眼')" class="bg-white border border-gray-200 text-gray-600 text-xs px-4 py-1.5 rounded-full whitespace-nowrap cursor-pointer hover:border-oatmeal hover:text-caramel transition">#貓眼炫光</span>
+                        <span id="tag-hand" onclick="filterByTag('手繪')" class="bg-white border border-gray-200 text-gray-600 text-xs px-4 py-1.5 rounded-full whitespace-nowrap cursor-pointer hover:border-oatmeal hover:text-caramel transition">#手繪卡通</span>
+                    </div>
+                </div>
+
+                <!-- 3. AR 試甲快捷入口 Banner -->
+                <div onclick="navigateTo('ar')" class="relative bg-gradient-to-r from-oatmeal to-[#EADBC8] rounded-2xl p-5 shadow-sm overflow-hidden group cursor-pointer hover:shadow-md transition duration-300">
+                    <div class="absolute -right-6 -bottom-6 w-32 h-32 bg-white/20 rounded-full blur-xl group-hover:scale-110 transition duration-500"></div>
+                    <div class="relative z-10 max-w-[65%]">
+                        <span class="bg-white/80 text-caramel text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider">NEW AR Tech</span>
+                        <h3 class="text-base font-bold text-caramel-dark mt-2 leading-snug">線上 AR 鏡頭試戴</h3>
+                        <p class="text-xs text-neutral-700 mt-1">相機一照，完美契合您的專屬美甲造型與手型</p>
+                    </div>
+                    <div class="absolute right-6 top-1/2 -translate-y-1/2 text-caramel text-5xl opacity-80 animate-pulse">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i>
+                    </div>
+                </div>
+
+                <!-- 4. 近期熱門工作室 (橫向滑動卡片) -->
+                <div>
+                    <div class="flex justify-between items-center mb-3">
+                        <h4 class="text-sm font-bold tracking-wider text-gray-800">熱門工作室推薦</h4>
+                        <span class="text-xs text-gray-400">精選頂級客製化服務</span>
+                    </div>
+                    
+                    <div class="flex space-x-4 overflow-x-auto no-scrollbar py-1" id="studios-container">
+                        <!-- 卡片將由 Javascript 動態生成以利收藏功能 -->
+                    </div>
+                </div>
+
+                <!-- 5. 風格探索資料庫 (兩欄格狀佈局) -->
+                <div class="pb-6">
+                    <div class="flex justify-between items-center mb-3">
+                        <h4 class="text-sm font-bold tracking-wider text-gray-800">本季大熱款式</h4>
+                        <span class="text-xs text-gray-400">每日更新 • 即刻試戴</span>
+                    </div>
+                    
+                    <div class="grid grid-cols-2 gap-3" id="styles-grid">
+                        <!-- 由 Javascript 動態載入款式 -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- ================= STREAMING_CHUNK: Building the studio detail view... ================= -->
+            <!-- ================= STUDIO DETAIL VIEW (工作室細節頁) ================= -->
+            <div id="view-studio" class="view-panel hidden px-5 space-y-6">
+                <!-- 返回按鈕與封面 -->
+                <div class="relative rounded-2xl overflow-hidden h-48 bg-gray-100 shadow-inner">
+                    <img id="studio-cover" src="" class="w-full h-full object-cover" alt="Studio Cover">
+                    <button onclick="navigateTo('home')" class="absolute top-4 left-4 bg-white/80 backdrop-blur p-2 rounded-full text-charcoal hover:bg-white transition shadow-sm">
+                        <i class="fa-solid fa-arrow-left"></i>
+                    </button>
+                    <button id="studio-fav-btn" onclick="" class="absolute top-4 right-4 bg-white/80 backdrop-blur p-2 rounded-full text-gray-400 hover:text-red-500 transition shadow-sm">
+                        <i class="fa-regular fa-heart text-lg"></i>
+                    </button>
+                </div>
+
+                <!-- 工作室基本資料 -->
+                <div class="space-y-2">
+                    <div class="flex items-center space-x-2">
+                        <span id="studio-tag" class="bg-oatmeal-light text-caramel text-[11px] px-2.5 py-0.5 rounded-full font-medium">大安區</span>
+                        <div class="flex items-center text-amber-500 text-xs">
+                            <i class="fa-solid fa-star mr-1"></i><span id="studio-rating">4.9</span>
+                        </div>
+                    </div>
+                    <h2 id="studio-name" class="text-xl font-bold text-gray-800">Nail Studio 🤍 迷霧美甲</h2>
+                    <p id="studio-address" class="text-xs text-gray-500"><i class="fa-solid fa-location-dot mr-1 text-gray-400"></i> 台北市大安區忠孝東路四段 181 巷</p>
+                    <p id="studio-intro" class="text-xs text-gray-600 leading-relaxed pt-1">專注於日系精緻手繪與晶透感凝膠美甲。採用日本進口環保無毒凝膠，讓每一位顧客都能享受安心、獨一無二的專屬設計。</p>
+                </div>
+
+                <!-- 美甲師團隊 -->
+                <div>
+                    <h4 class="text-sm font-bold text-gray-800 mb-2">駐店專業美甲師</h4>
+                    <div class="flex space-x-3 overflow-x-auto no-scrollbar py-1">
+                        <div class="flex flex-col items-center shrink-0 p-2 bg-oatmeal-light rounded-xl border border-oatmeal/40 w-20">
+                            <img src="https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=150&q=80" class="w-10 h-10 rounded-full object-cover border border-white" alt="Emily">
+                            <span class="text-xs font-bold text-charcoal mt-1">Emily</span>
+                            <span class="text-[9px] text-caramel mt-0.5">總監</span>
+                        </div>
+                        <div class="flex flex-col items-center shrink-0 p-2 bg-white rounded-xl border border-gray-100 w-20">
+                            <img src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=150&q=80" class="w-10 h-10 rounded-full object-cover border border-white" alt="Tiffany">
+                            <span class="text-xs text-gray-700 mt-1">Tiffany</span>
+                            <span class="text-[9px] text-gray-400 mt-0.5">資深</span>
+                        </div>
+                        <div class="flex flex-col items-center shrink-0 p-2 bg-white rounded-xl border border-gray-100 w-20">
+                            <img src="https://images.unsplash.com/photo-1438761681033-6461ffad8d80?auto=format&fit=crop&w=150&q=80" class="w-10 h-10 rounded-full object-cover border border-white" alt="Apple">
+                            <span class="text-xs text-gray-700 mt-1">Apple</span>
+                            <span class="text-[9px] text-gray-400 mt-0.5">設計師</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 預約項目選擇 -->
+                <div>
+                    <h4 class="text-sm font-bold text-gray-800 mb-2">預約服務方案</h4>
+                    <div class="space-y-3" id="studio-services-list">
+                        <!-- 服務 1 -->
+                        <div class="flex justify-between items-center p-3.5 bg-white border border-gray-100 hover:border-oatmeal/60 rounded-xl shadow-sm cursor-pointer transition" onclick="openBookingFlow('單色/跳色輕美甲 (含基本保養)', 1200)">
+                            <div class="space-y-1 pr-4">
+                                <h5 class="text-xs font-bold text-gray-800">單色/跳色輕美甲 (含指緣基本基礎修整)</h5>
+                                <p class="text-[10px] text-gray-400">基本甘皮修整 + 甲型修整 + 經典單色凝膠 (可選兩色)</p>
+                                <span class="text-[10px] text-neutral-400 block"><i class="fa-regular fa-clock mr-1"></i> 60分鐘</span>
+                            </div>
+                            <div class="text-right shrink-0">
+                                <span class="text-sm font-bold text-caramel">NT$ 1,200</span>
+                                <button class="block mt-1 bg-caramel text-white text-[10px] px-3 py-1 rounded-full font-medium">預約</button>
+                            </div>
+                        </div>
+
+                        <!-- 服務 2 -->
+                        <div class="flex justify-between items-center p-3.5 bg-white border border-gray-100 hover:border-oatmeal/60 rounded-xl shadow-sm cursor-pointer transition" onclick="openBookingFlow('本季獨家設計款暈染', 1680)">
+                            <div class="space-y-1 pr-4">
+                                <h5 class="text-xs font-bold text-gray-800">本季精選現場設計款 (含手部精緻養護)</h5>
+                                <p class="text-[10px] text-gray-400">超過30款現場設計樣式任選 + 溫和去角質及指緣修護</p>
+                                <span class="text-[10px] text-neutral-400 block"><i class="fa-regular fa-clock mr-1"></i> 120分鐘</span>
+                            </div>
+                            <div class="text-right shrink-0">
+                                <span class="text-sm font-bold text-caramel">NT$ 1,680</span>
+                                <button class="block mt-1 bg-caramel text-white text-[10px] px-3 py-1 rounded-full font-medium">預約</button>
+                            </div>
+                        </div>
+
+                        <!-- 服務 3 -->
+                        <div class="flex justify-between items-center p-3.5 bg-white border border-gray-100 hover:border-oatmeal/60 rounded-xl shadow-sm cursor-pointer transition" onclick="openBookingFlow('指定大師客製化手繪款', 2200)">
+                            <div class="space-y-1 pr-4">
+                                <h5 class="text-xs font-bold text-gray-800">獨家客製化指定造型 (手繪/鑽飾/極光貓眼)</h5>
+                                <p class="text-[10px] text-gray-400">可攜圖與美甲師現場溝通客製設計，打造絕無僅有藝術款</p>
+                                <span class="text-[10px] text-neutral-400 block"><i class="fa-regular fa-clock mr-1"></i> 150分鐘</span>
+                            </div>
+                            <div class="text-right shrink-0">
+                                <span class="text-sm font-bold text-caramel">NT$ 2,200</span>
+                                <button class="block mt-1 bg-caramel text-white text-[10px] px-3 py-1 rounded-full font-medium">預約</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ================= STREAMING_CHUNK: Creating the interactive calendar booking flow... ================= -->
+            <!-- ================= BOOKING FLOW PANEL (動態時段預約流程) ================= -->
+            <div id="view-booking" class="view-panel hidden px-5 space-y-6">
+                <!-- 標題與返回 -->
+                <div class="flex items-center space-x-3">
+                    <button onclick="navigateTo('studio')" class="bg-gray-100 p-2 rounded-full text-charcoal hover:bg-gray-200 transition"><i class="fa-solid fa-arrow-left text-sm"></i></button>
+                    <div>
+                        <h2 class="text-base font-bold text-gray-800">確認您的預約細節</h2>
+                        <p class="text-xs text-gray-400">線上預約無預收費用，當天現場付款</p>
+                    </div>
+                </div>
+
+                <!-- 方案總覽摘要 -->
+                <div class="bg-oatmeal-light rounded-2xl p-4 border border-oatmeal/30 space-y-2">
+                    <span class="text-[10px] bg-white text-caramel font-bold px-2 py-0.5 rounded-full uppercase">選定方案</span>
+                    <h4 id="booking-service-title" class="text-sm font-bold text-caramel-dark">指定大師客製化手繪款</h4>
+                    <div class="flex justify-between items-center pt-2 border-t border-oatmeal/20">
+                        <span class="text-xs text-gray-500">服務費用合計：</span>
+                        <span id="booking-service-price" class="text-base font-extrabold text-caramel">NT$ 2,200</span>
+                    </div>
+                </div>
+
+                <!-- 1. 選擇預約美甲師 -->
+                <div class="space-y-2">
+                    <h4 class="text-sm font-bold text-gray-800">1. 指定美甲師</h4>
+                    <div class="grid grid-cols-3 gap-2">
+                        <div onclick="selectArtist('Emily (總監美甲師)', this)" class="booking-artist-card border border-caramel bg-oatmeal-light/50 p-3 rounded-xl text-center cursor-pointer transition">
+                            <img src="https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=150&q=80" class="w-8 h-8 rounded-full object-cover mx-auto" alt="A1">
+                            <p class="text-xs font-bold text-caramel mt-1.5">Emily</p>
+                            <span class="text-[9px] text-caramel block">技術總監</span>
+                        </div>
+                        <div onclick="selectArtist('Tiffany (資深美甲師)', this)" class="booking-artist-card border border-gray-100 hover:border-oatmeal bg-white p-3 rounded-xl text-center cursor-pointer transition">
+                            <img src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=150&q=80" class="w-8 h-8 rounded-full object-cover mx-auto" alt="A2">
+                            <p class="text-xs font-bold text-gray-700 mt-1.5">Tiffany</p>
+                            <span class="text-[9px] text-gray-400 block">不加價</span>
+                        </div>
+                        <div onclick="selectArtist('不指定 (隨機指派)', this)" class="booking-artist-card border border-gray-100 hover:border-oatmeal bg-white p-3 rounded-xl text-center cursor-pointer transition">
+                            <div class="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center mx-auto text-gray-400 text-xs"><i class="fa-solid fa-user-astronaut"></i></div>
+                            <p class="text-xs font-bold text-gray-700 mt-1.5">不指定</p>
+                            <span class="text-[9px] text-gray-400 block">快速通關</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. 選擇日期 (未來7天動態載入) -->
+                <div class="space-y-2">
+                    <h4 class="text-sm font-bold text-gray-800">2. 預約日期</h4>
+                    <div class="flex space-x-2.5 overflow-x-auto no-scrollbar py-1" id="booking-days-container">
+                        <!-- 由 Javascript 動態載入未來7天 -->
+                    </div>
+                </div>
+
+                <!-- 3. 選擇時段 -->
+                <div class="space-y-2">
+                    <h4 class="text-sm font-bold text-gray-800">3. 預約時間</h4>
+                    <div class="grid grid-cols-4 gap-2 text-center" id="booking-slots-container">
+                        <button onclick="selectTime('10:00', this)" class="booking-time-btn p-2 bg-white border border-gray-100 hover:border-oatmeal rounded-xl text-xs transition">10:00</button>
+                        <button onclick="selectTime('11:30', this)" class="booking-time-btn p-2 bg-white border border-gray-100 hover:border-oatmeal rounded-xl text-xs transition">11:30</button>
+                        <button onclick="selectTime('13:00', this)" class="booking-time-btn p-2 bg-white border border-gray-100 hover:border-oatmeal rounded-xl text-xs transition">13:00</button>
+                        <button onclick="selectTime('14:30', this)" class="booking-time-btn p-2 bg-white border border-gray-100 hover:border-oatmeal rounded-xl text-xs transition">14:30</button>
+                        <button onclick="selectTime('16:00', this)" class="booking-time-btn p-2 bg-white border border-gray-100 hover:border-oatmeal rounded-xl text-xs transition">16:00</button>
+                        <button onclick="selectTime('17:30', this)" class="booking-time-btn p-2 bg-white border border-gray-100 hover:border-oatmeal rounded-xl text-xs transition">17:30</button>
+                        <button onclick="selectTime('19:00', this)" class="booking-time-btn p-2 bg-white border border-gray-100 hover:border-oatmeal rounded-xl text-xs transition">19:00</button>
+                        <button onclick="selectTime('20:30', this)" class="booking-time-btn p-2 bg-white border border-gray-100 hover:border-oatmeal rounded-xl text-xs transition">20:30</button>
+                    </div>
+                </div>
+
+                <!-- 預約備註與確認 -->
+                <div class="space-y-3 pt-2">
+                    <div>
+                        <label class="block text-xs font-bold text-gray-500 mb-1">特別需求備註 (選填)</label>
+                        <input type="text" id="booking-note" placeholder="例如：需卸甲（+ NT$300）、指甲有傷口、需要低調配色..." class="w-full text-xs p-3 bg-gray-50 rounded-xl outline-none border border-transparent focus:border-oatmeal">
+                    </div>
+
+                    <button onclick="confirmAppointment()" class="w-full bg-caramel hover:bg-caramel-dark text-white text-sm py-3.5 rounded-xl font-bold shadow-md transition-all">
+                        確認送出並完成預約
+                    </button>
+                </div>
+            </div>
+
+            <!-- 彈窗：預約成功成功回饋 -->
+            <div id="booking-success-modal" class="hidden absolute inset-0 bg-black/60 z-50 flex items-center justify-center px-6">
+                <div class="bg-white rounded-3xl p-6 text-center space-y-4 max-w-sm w-full shadow-2xl scale-95 transition-all">
+                    <div class="w-16 h-16 bg-green-100 text-green-500 text-3xl rounded-full flex items-center justify-center mx-auto">
+                        <i class="fa-solid fa-check"></i>
+                    </div>
+                    <div class="space-y-1">
+                        <h3 class="text-lg font-bold text-gray-800">預約成功！您的指尖派對已排定</h3>
+                        <p class="text-xs text-gray-400">系統已同步將明細寄送至您的信箱與預約清單</p>
+                    </div>
+                    <div class="bg-oatmeal-light/50 p-3.5 rounded-2xl text-left text-xs space-y-1.5 text-gray-600">
+                        <p><strong>預約店家：</strong> <span id="success-studio">Nail Studio 🤍 迷霧美甲</span></p>
+                        <p><strong>服務方案：</strong> <span id="success-service">精選獨家設計款暈染</span></p>
+                        <p><strong>指定老師：</strong> <span id="success-artist">Emily</span></p>
+                        <p><strong>預約時間：</strong> <span id="success-datetime">2026/06/15 14:30</span></p>
+                    </div>
+                    <button onclick="closeSuccessAndGoAppointments()" class="w-full bg-caramel text-white text-xs py-3 rounded-xl font-bold shadow-sm">
+                        前往預約紀錄查看
+                    </button>
+                </div>
+            </div>
+
+            <!-- ================= STREAMING_CHUNK: Designing the immersive AR Try-On system... ================= -->
+            <!-- ================= AR TRY-ON VIEW (沉浸式試戴) ================= -->
+            <div id="view-ar" class="view-panel hidden flex flex-col h-full space-y-4">
+                <!-- 試甲主視訊/預覽視窗 -->
+                <div class="relative bg-black rounded-2xl overflow-hidden aspect-[4/5] shadow-lg flex items-center justify-center">
+                    
+                    <!-- 1. 真實鏡頭預覽 (WebRTC Video) -->
+                    <video id="ar-video" autoplay playsinline class="hidden w-full h-full object-cover transform scale-x-[-1]"></video>
+                    
+                    <!-- 2. 手部模特兒背景 (Fallback 模式) -->
+                    <div id="ar-fallback" class="absolute inset-0">
+                        <img id="ar-fallback-img" src="https://images.unsplash.com/photo-1604654894610-df63bc536371?auto=format&fit=crop&w=600&q=80" class="w-full h-full object-cover" alt="Model Hand">
+                        <div class="absolute inset-0 bg-black/10"></div>
+                    </div>
+
+                    <!-- 3. 指甲 AR 渲染圖貼片 (疊加於畫面上) -->
+                    <!-- 我們在此建立一組精準對應五根手指的指甲位置容器，使用者可以藉由下方微調桿控制位置與顏色 -->
+                    <div id="ar-nails-container" class="absolute inset-0 pointer-events-none z-10">
+                        <!-- 大拇指 -->
+                        <div id="nail-thumb" class="absolute glow-nail rounded-b-md transition-all duration-300" 
+                             style="width: 22px; height: 32px; left: 16%; top: 58%; transform: rotate(-25deg); opacity: 0.9; background: linear-gradient(135deg, #7A5C43 0%, #D2B48C 100%); border-top-left-radius: 12px; border-top-right-radius: 12px; box-shadow: inset 0 2px 4px rgba(255,255,255,0.4);"></div>
+                        <!-- 食指 -->
+                        <div id="nail-index" class="absolute glow-nail rounded-b-md transition-all duration-300" 
+                             style="width: 17px; height: 26px; left: 33%; top: 38%; transform: rotate(-10deg); opacity: 0.9; background: linear-gradient(135deg, #7A5C43 0%, #D2B48C 100%); border-top-left-radius: 10px; border-top-right-radius: 10px; box-shadow: inset 0 2px 4px rgba(255,255,255,0.4);"></div>
+                        <!-- 中指 -->
+                        <div id="nail-middle" class="absolute glow-nail rounded-b-md transition-all duration-300" 
+                             style="width: 18px; height: 28px; left: 49%; top: 32%; transform: rotate(-2deg); opacity: 0.9; background: linear-gradient(135deg, #7A5C43 0%, #D2B48C 100%); border-top-left-radius: 10px; border-top-right-radius: 10px; box-shadow: inset 0 2px 4px rgba(255,255,255,0.4);"></div>
+                        <!-- 無名指 -->
+                        <div id="nail-ring" class="absolute glow-nail rounded-b-md transition-all duration-300" 
+                             style="width: 16px; height: 26px; left: 66%; top: 37%; transform: rotate(5deg); opacity: 0.9; background: linear-gradient(135deg, #7A5C43 0%, #D2B48C 100%); border-top-left-radius: 10px; border-top-right-radius: 10px; box-shadow: inset 0 2px 4px rgba(255,255,255,0.4);"></div>
+                        <!-- 小拇指 -->
+                        <div id="nail-pinky" class="absolute glow-nail rounded-b-md transition-all duration-300" 
+                             style="width: 14px; height: 21px; left: 81%; top: 48%; transform: rotate(15deg); opacity: 0.9; background: linear-gradient(135deg, #7A5C43 0%, #D2B48C 100%); border-top-left-radius: 8px; border-top-right-radius: 8px; box-shadow: inset 0 2px 4px rgba(255,255,255,0.4);"></div>
+                    </div>
+
+                    <!-- 4. 頂部 AR 控制工具 -->
+                    <div class="absolute top-4 left-4 right-4 flex justify-between items-center z-20">
+                        <button onclick="toggleCamera()" class="bg-black/60 hover:bg-black/80 text-white px-3.5 py-1.5 rounded-full text-xs font-semibold flex items-center space-x-1.5 backdrop-blur-sm transition">
+                            <i id="camera-btn-icon" class="fa-solid fa-camera"></i>
+                            <span id="camera-btn-text">啟動相機</span>
+                        </button>
+                        <button onclick="switchARModel()" class="bg-black/60 hover:bg-black/80 text-white px-3.5 py-1.5 rounded-full text-xs font-semibold flex items-center space-x-1.5 backdrop-blur-sm transition">
+                            <i class="fa-solid fa-users"></i>
+                            <span>更換手部底圖</span>
+                        </button>
+                    </div>
+
+                    <!-- 提示標語 -->
+                    <div class="absolute bottom-4 left-1/2 -translate-x-1/2 bg-black/60 backdrop-blur-sm text-white text-[10px] px-3 py-1 rounded-full whitespace-nowrap z-20">
+                        建議將手背朝上，對齊畫面中央進行試戴
+                    </div>
+                </div>
+
+                <!-- AR 控制操作面板 -->
+                <div class="bg-white rounded-2xl p-4 border border-gray-100 shadow-sm space-y-4">
+                    
+                    <!-- A. 款式分類切換 -->
+                    <div class="flex space-x-2 overflow-x-auto no-scrollbar py-0.5">
+                        <button onclick="selectNailPreset('cateye')" class="preset-tab-btn shrink-0 bg-oatmeal text-white text-xs px-4 py-1.5 rounded-full font-medium transition">極光貓眼</button>
+                        <button onclick="selectNailPreset('gradient')" class="preset-tab-btn shrink-0 bg-gray-100 text-gray-500 text-xs px-4 py-1.5 rounded-full font-medium transition">微醺渲染</button>
+                        <button onclick="selectNailPreset('french')" class="preset-tab-btn shrink-0 bg-gray-100 text-gray-500 text-xs px-4 py-1.5 rounded-full font-medium transition">優雅法式</button>
+                        <button onclick="selectNailPreset('solid')" class="preset-tab-btn shrink-0 bg-gray-100 text-gray-500 text-xs px-4 py-1.5 rounded-full font-medium transition">極簡純色</button>
+                    </div>
+
+                    <!-- B. 調色盤與材質調節 -->
+                    <div class="grid grid-cols-2 gap-4 pt-1">
+                        <!-- 色相挑選 -->
+                        <div class="space-y-1">
+                            <label class="block text-[11px] font-bold text-gray-400">客製美甲色系</label>
+                            <div class="flex items-center space-x-1.5">
+                                <input type="color" id="nail-color-picker" oninput="updateNailAppearance()" value="#7A5C43" class="w-7 h-7 rounded-md cursor-pointer border-0 bg-transparent">
+                                <span class="text-xs text-gray-500 font-mono" id="nail-color-hex">#7A5C43</span>
+                            </div>
+                        </div>
+                        <!-- 甲形切換 -->
+                        <div class="space-y-1">
+                            <label class="block text-[11px] font-bold text-gray-400">指甲形狀裁剪</label>
+                            <select id="nail-shape-picker" onchange="updateNailAppearance()" class="w-full text-xs p-1.5 bg-gray-50 rounded-lg outline-none border border-gray-200">
+                                <option value="oval">經典優雅 (杏仁圓形)</option>
+                                <option value="square">時尚幹練 (復古方形)</option>
+                                <option value="stiletto">前衛性感 (修長尖形)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- C. 微調定位桿 (拖拉以手動對位不同比例的手) -->
+                    <div class="space-y-2 border-t pt-3">
+                        <div class="flex justify-between text-[11px] font-bold text-gray-400">
+                            <span>手部比例縮放</span>
+                            <span id="scale-value">1.0x</span>
+                        </div>
+                        <input type="range" id="nail-scale-slider" min="0.7" max="1.4" step="0.05" value="1.0" oninput="adjustNailScale(this.value)" class="w-full accent-caramel">
+                        
+                        <div class="flex justify-between text-[11px] font-bold text-gray-400 pt-1">
+                            <span>垂直偏移植爪</span>
+                            <span id="offset-value">0px</span>
+                        </div>
+                        <input type="range" id="nail-offset-slider" min="-30" max="30" step="1" value="0" oninput="adjustNailOffset(this.value)" class="w-full accent-caramel">
+                    </div>
+
+                    <div class="flex space-x-2 pt-1">
+                        <button onclick="saveARStyleToFavorites()" class="flex-1 border border-oatmeal text-caramel text-xs py-2.5 rounded-xl font-bold hover:bg-oatmeal-light transition">
+                            <i class="fa-regular fa-heart mr-1.5"></i>儲存此試戴款式
+                        </button>
+                        <button onclick="bookWithARStyle()" class="flex-1 bg-caramel text-white text-xs py-2.5 rounded-xl font-bold shadow-md hover:bg-caramel-dark transition">
+                            帶此款式去預約
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ================= STREAMING_CHUNK: Building favorites and scheduled bookings view... ================= -->
+            <!-- ================= FAVORITES VIEW (我的收藏) ================= -->
+            <div id="view-favorites" class="view-panel hidden px-5 space-y-6">
+                <div class="space-y-1">
+                    <h2 class="text-lg font-bold text-gray-800">我的靈感珍藏庫</h2>
+                    <p class="text-xs text-gray-400">已儲存的工作室與 AR 專屬試戴款式</p>
+                </div>
+
+                <!-- 分類 Tab -->
+                <div class="flex border-b border-gray-100">
+                    <button id="fav-studios-tab" onclick="toggleFavTab('studios')" class="flex-1 py-2 text-xs font-bold text-caramel border-b-2 border-caramel text-center">收藏工作室</button>
+                    <button id="fav-styles-tab" onclick="toggleFavTab('styles')" class="flex-1 py-2 text-xs font-bold text-gray-400 border-b-2 border-transparent text-center">收藏款式</button>
+                </div>
+
+                <!-- 收藏工作室清單 -->
+                <div id="fav-studios-list" class="space-y-4">
+                    <!-- 動態載入收藏工作室 -->
+                    <div class="text-center py-12 text-gray-300 space-y-2">
+                        <i class="fa-regular fa-heart text-4xl block"></i>
+                        <p class="text-xs">尚無收藏任何工作室</p>
+                    </div>
+                </div>
+
+                <!-- 收藏款式清單 (預設隱藏) -->
+                <div id="fav-styles-list" class="hidden grid grid-cols-2 gap-3">
+                    <!-- 動態載入收藏款式 -->
+                </div>
+            </div>
+
+            <!-- ================= SCHEDULED BOOKINGS VIEW (預約紀錄) ================= -->
+            <div id="view-bookings-list" class="view-panel hidden px-5 space-y-6">
+                <div class="space-y-1">
+                    <h2 class="text-lg font-bold text-gray-800">指尖預約日程</h2>
+                    <p class="text-xs text-gray-400">輕鬆掌握您即將到來與過去的美學行程</p>
+                </div>
+
+                <div class="flex border-b border-gray-100">
+                    <button id="booking-active-tab" onclick="toggleBookingTab('upcoming')" class="flex-1 py-2 text-xs font-bold text-caramel border-b-2 border-caramel text-center">即將進行</button>
+                    <button id="booking-history-tab" onclick="toggleBookingTab('past')" class="flex-1 py-2 text-xs font-bold text-gray-400 border-b-2 border-transparent text-center">歷史紀錄</button>
+                </div>
+
+                <!-- 即將進行的預約 -->
+                <div id="upcoming-bookings-container" class="space-y-4">
+                    <!-- 動態渲染即將到來的預約卡片 -->
+                </div>
+
+                <!-- 歷史紀錄 -->
+                <div id="past-bookings-container" class="hidden space-y-4">
+                    <div class="bg-white border border-gray-100 rounded-2xl p-4 shadow-sm opacity-70">
+                        <div class="flex justify-between items-start border-b pb-3 border-dashed">
+                            <div>
+                                <h4 class="text-xs font-bold text-gray-700">迷霧美甲 🤍 忠孝店</h4>
+                                <span class="text-[9px] bg-gray-100 text-gray-500 px-2 py-0.5 rounded-full mt-1 inline-block">已完成行程</span>
+                            </div>
+                            <span class="text-xs font-bold text-gray-400">NT$ 1,200</span>
+                        </div>
+                        <div class="text-[11px] text-gray-500 space-y-1 mt-3">
+                            <p><i class="fa-regular fa-calendar mr-1.5"></i> 2026/04/20 14:00</p>
+                            <p><i class="fa-solid fa-user-check mr-1.5"></i> 美甲師：Tiffany</p>
+                            <p><i class="fa-solid fa-wand-sparkles mr-1.5"></i> 款式：法式極簡經典款</p>
+                        </div>
+                        <div class="mt-4 flex space-x-2">
+                            <button onclick="openReviewModal()" class="flex-1 border border-gray-200 text-gray-500 text-[10px] py-1.5 rounded-lg font-medium hover:border-oatmeal transition">寫評價 (5星)</button>
+                            <button onclick="navigateTo('home')" class="flex-1 bg-oatmeal-light text-caramel text-[10px] py-1.5 rounded-lg font-bold hover:bg-oatmeal/20 transition">再次預約</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ================= USER PROFILE VIEW (個人中心) ================= -->
+            <div id="view-profile" class="view-panel hidden px-5 space-y-6">
+                <!-- 個人頂部名片 -->
+                <div class="bg-gradient-to-br from-oatmeal-light to-[#EADBC8] rounded-3xl p-5 border border-oatmeal/20 flex items-center space-x-4 shadow-sm">
+                    <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80" class="w-14 h-14 rounded-full object-cover border-2 border-white" alt="Avatar">
+                    <div>
+                        <div class="flex items-center space-x-1.5">
+                            <h3 class="text-base font-bold text-gray-800">陳小美</h3>
+                            <span class="bg-caramel text-white text-[9px] px-1.5 py-0.5 rounded font-bold">VIP 鑽石會員</span>
+                        </div>
+                        <p class="text-[11px] text-neutral-500 mt-0.5">專屬邀請碼: DAN8889</p>
+                    </div>
+                </div>
+
+                <!-- 點數折價券狀態 -->
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="bg-white rounded-2xl p-4 border border-gray-100 shadow-sm text-center">
+                        <span class="text-[10px] text-gray-400 font-bold block">可用折價券</span>
+                        <span class="text-xl font-bold text-caramel mt-1 block">NT$ 150</span>
+                        <span class="text-[9px] text-gray-300 mt-1 block">限本月預約折抵</span>
+                    </div>
+                    <div class="bg-white rounded-2xl p-4 border border-gray-100 shadow-sm text-center">
+                        <span class="text-[10px] text-gray-400 font-bold block">我的美麗積點</span>
+                        <span class="text-xl font-bold text-caramel mt-1 block">850 點</span>
+                        <span class="text-[9px] text-gray-300 mt-1 block">可兌換精緻指緣油</span>
+                    </div>
+                </div>
+
+                <!-- 系統選單與設定 -->
+                <div class="bg-white rounded-2xl border border-gray-100 overflow-hidden shadow-sm">
+                    <div class="divide-y divide-gray-50 text-xs">
+                        <div onclick="navigateTo('bookings-list')" class="flex justify-between items-center p-4 hover:bg-gray-50 cursor-pointer transition">
+                            <span class="text-gray-700 font-medium"><i class="fa-solid fa-calendar-days mr-2.5 text-caramel"></i> 我的預約進度管理</span>
+                            <i class="fa-solid fa-chevron-right text-gray-300 text-[10px]"></i>
+                        </div>
+                        <div onclick="toggleToast('客服系統目前正忙碌中，請稍後再試！')" class="flex justify-between items-center p-4 hover:bg-gray-50 cursor-pointer transition">
+                            <span class="text-gray-700 font-medium"><i class="fa-solid fa-headset mr-2.5 text-caramel"></i> 與美甲師線上客服談話</span>
+                            <i class="fa-solid fa-chevron-right text-gray-300 text-[10px]"></i>
+                        </div>
+                        <div onclick="toggleToast('設定已儲存！')" class="flex justify-between items-center p-4 hover:bg-gray-50 cursor-pointer transition">
+                            <span class="text-gray-700 font-medium"><i class="fa-solid fa-sliders mr-2.5 text-caramel"></i> AR 偏好與手部尺寸校準</span>
+                            <i class="fa-solid fa-chevron-right text-gray-300 text-[10px]"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 獨創切換視角功能 (B端美甲師管理後台入口) -->
+                <div class="bg-neutral-900 rounded-2xl p-5 text-white space-y-3 shadow-md relative overflow-hidden">
+                    <div class="absolute -right-6 -bottom-6 w-24 h-24 bg-caramel/10 rounded-full blur-xl"></div>
+                    <div class="relative z-10">
+                        <span class="bg-caramel text-white text-[9px] px-2 py-0.5 rounded font-bold uppercase">Artist Hub</span>
+                        <h4 class="text-sm font-bold mt-2">我是美甲創作者 / 店家</h4>
+                        <p class="text-[10px] text-gray-400 mt-1 leading-normal">切換至創作者後台，即可自由上架您的設計手繪作品、維護預約檔期與提領收益。</p>
+                        <button onclick="switchToArtistDashboard()" class="mt-3 bg-white text-neutral-900 text-[11px] font-bold px-4 py-2 rounded-xl shadow-sm hover:bg-gray-100 transition">
+                            進入美甲師後台 <i class="fa-solid fa-arrow-right-to-bracket ml-1.5"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ================= ARTIST DASHBOARD VIEW (美甲師專屬後台) ================= -->
+            <div id="view-artist-dashboard" class="view-panel hidden px-5 space-y-6">
+                <!-- 後台導覽頭 -->
+                <div class="flex justify-between items-center">
+                    <div>
+                        <h2 class="text-base font-bold text-gray-800">美甲創作者空間</h2>
+                        <p class="text-xs text-gray-400">目前身分：Emily (技術總監)</p>
+                    </div>
+                    <button onclick="switchToConsumerView()" class="bg-neutral-100 hover:bg-neutral-200 text-neutral-800 text-[10px] px-3 py-1.5 rounded-lg font-bold transition">
+                        切回消費者端
+                    </button>
+                </div>
+
+                <!-- 今日數據看板 -->
+                <div class="bg-neutral-900 text-white rounded-2xl p-4 grid grid-cols-3 gap-2 shadow-inner">
+                    <div class="text-center">
+                        <span class="text-[9px] text-gray-400 block">今日預約</span>
+                        <span class="text-base font-bold text-white mt-1 block">4 場</span>
+                    </div>
+                    <div class="text-center border-x border-gray-800">
+                        <span class="text-[9px] text-gray-400 block">今日預估營收</span>
+                        <span class="text-base font-bold text-oatmeal mt-1 block">$6,800</span>
+                    </div>
+                    <div class="text-center">
+                        <span class="text-[9px] text-gray-400 block">AR款式瀏覽量</span>
+                        <span class="text-base font-bold text-green-400 mt-1 block">1.2k</span>
+                    </div>
+                </div>
+
+                <!-- 預約行事曆管理 -->
+                <div class="bg-white rounded-2xl p-4 border border-gray-100 shadow-sm space-y-3">
+                    <div class="flex justify-between items-center border-b pb-2">
+                        <h4 class="text-xs font-bold text-gray-700">今日行程調配 (2026/06/04)</h4>
+                        <span class="text-[10px] text-green-500 font-bold"><i class="fa-solid fa-circle text-[8px] mr-1"></i>系統在線接單中</span>
+                    </div>
+                    <div class="space-y-2.5">
+                        <div class="flex justify-between items-center p-3 bg-gray-50 rounded-xl text-xs">
+                            <div>
+                                <p class="font-bold text-gray-700">10:00 - 12:00 (大山小姐)</p>
+                                <p class="text-[10px] text-gray-400 mt-0.5">獨家客製化指定造型 (含手部精緻養護)</p>
+                            </div>
+                            <span class="bg-green-100 text-green-700 font-bold px-2 py-0.5 rounded text-[10px]">已完成</span>
+                        </div>
+                        <div class="flex justify-between items-center p-3 bg-gray-50 rounded-xl text-xs">
+                            <div>
+                                <p class="font-bold text-gray-700">14:00 - 16:00 (陳小美)</p>
+                                <p class="text-[10px] text-gray-400 mt-0.5">極光貓眼指定跳色 + 基礎卸甲</p>
+                            </div>
+                            <span class="bg-blue-100 text-blue-700 font-bold px-2 py-0.5 rounded text-[10px]">即將到來</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 作品集上架管理 -->
+                <div class="bg-white rounded-2xl p-4 border border-gray-100 shadow-sm space-y-3">
+                    <div class="flex justify-between items-center">
+                        <h4 class="text-xs font-bold text-gray-700">我的 AR 作品集管理 (4)</h4>
+                        <button onclick="toggleUploadModal()" class="text-xs text-caramel hover:underline"><i class="fa-solid fa-plus mr-1"></i>上架新設計</button>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="bg-gray-50 rounded-xl overflow-hidden p-2 relative group">
+                            <img src="https://images.unsplash.com/photo-1607779097040-26e80aa78e66?auto=format&fit=crop&w=300&q=80" class="w-full h-24 object-cover rounded-lg" alt="works">
+                            <p class="text-[11px] font-bold text-gray-700 mt-1">微醺冰透暈染</p>
+                            <span class="text-[9px] text-gray-400">曝光 4,528 • 收藏 324</span>
+                        </div>
+                        <div class="bg-gray-50 rounded-xl overflow-hidden p-2 relative group">
+                            <img src="https://images.unsplash.com/photo-1519014816548-bf5fe059798b?auto=format&fit=crop&w=300&q=80" class="w-full h-24 object-cover rounded-lg" alt="works">
+                            <p class="text-[11px] font-bold text-gray-700 mt-1">極簡手繪花卉</p>
+                            <span class="text-[9px] text-gray-400">曝光 2,120 • 收藏 180</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 彈窗：創作者作品上架 -->
+            <div id="upload-modal" class="hidden absolute inset-0 bg-black/50 z-50 flex items-end transition-all">
+                <div class="bg-white w-full rounded-t-3xl p-6 space-y-4 max-h-[85%] overflow-y-auto">
+                    <div class="flex justify-between items-center border-b pb-3">
+                        <h4 class="font-bold text-gray-800">上架新的指尖設計款式</h4>
+                        <button onclick="toggleUploadModal()"><i class="fa-solid fa-xmark text-gray-400 text-lg"></i></button>
+                    </div>
+                    <div class="space-y-3 text-xs">
+                        <div class="border-2 border-dashed border-gray-200 rounded-xl p-6 text-center hover:border-oatmeal cursor-pointer">
+                            <i class="fa-solid fa-cloud-arrow-up text-3xl text-gray-400 mb-2"></i>
+                            <p class="font-bold text-gray-600">上傳款式範例照片</p>
+                            <p class="text-[10px] text-gray-300 mt-1">支援 PNG / JPG / HEIC 格式，推薦手部高光特寫</p>
+                        </div>
+                        <div class="space-y-1">
+                            <label class="block font-bold text-gray-600">款式名稱</label>
+                            <input type="text" placeholder="例如：法式焦糖極光貓眼" class="w-full p-2.5 bg-gray-50 rounded-lg border border-transparent focus:border-oatmeal outline-none">
+                        </div>
+                        <div class="space-y-1">
+                            <label class="block font-bold text-gray-600">主色調與風格標籤 (多選)</label>
+                            <div class="flex space-x-1.5 overflow-x-auto no-scrollbar py-0.5">
+                                <span class="bg-oatmeal-light text-caramel px-3 py-1 rounded-full cursor-pointer">#貓眼</span>
+                                <span class="bg-gray-100 text-gray-500 px-3 py-1 rounded-full cursor-pointer">#暈染</span>
+                                <span class="bg-gray-100 text-gray-500 px-3 py-1 rounded-full cursor-pointer">#手繪</span>
+                                <span class="bg-gray-100 text-gray-500 px-3 py-1 rounded-full cursor-pointer">#大理石</span>
+                            </div>
+                        </div>
+                        <div class="space-y-1">
+                            <label class="block font-bold text-gray-600">預估服務時數 (分鐘)</label>
+                            <input type="number" placeholder="120" class="w-full p-2.5 bg-gray-50 rounded-lg border border-transparent focus:border-oatmeal outline-none">
+                        </div>
+                        <button onclick="submitNewStyle()" class="w-full bg-caramel text-white py-3 rounded-xl font-bold text-sm shadow-sm">發布至平台並生成 3D AR 預覽</button>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- 6. 底部導覽列 (Sticky Bottom Bar) -->
+        <nav class="absolute bottom-0 left-0 right-0 h-16 bg-white/95 backdrop-blur-md border-t border-gray-100 flex items-center justify-around px-2 z-40 sm:rounded-b-3xl">
+            <!-- 首頁 Tab -->
+            <button onclick="navigateTo('home')" id="tab-home" class="nav-tab-btn flex flex-col items-center justify-center w-12 h-12 text-caramel transition-all">
+                <i class="fa-solid fa-house text-lg"></i>
+                <span class="text-[9px] font-bold mt-1">首頁</span>
+            </button>
+            
+            <!-- AR 試戴 Tab -->
+            <button onclick="navigateTo('ar')" id="tab-ar" class="nav-tab-btn flex flex-col items-center justify-center w-12 h-12 text-gray-400 hover:text-caramel transition-all">
+                <i class="fa-solid fa-wand-magic-sparkles text-lg"></i>
+                <span class="text-[9px] font-bold mt-1">AR試甲</span>
+            </button>
+
+            <!-- 收藏 Tab -->
+            <button onclick="navigateTo('favorites')" id="tab-favorites" class="nav-tab-btn flex flex-col items-center justify-center w-12 h-12 text-gray-400 hover:text-caramel transition-all">
+                <i class="fa-regular fa-heart text-lg"></i>
+                <span class="text-[9px] font-bold mt-1">收藏</span>
+            </button>
+
+            <!-- 預約 Tab -->
+            <button onclick="navigateTo('bookings-list')" id="tab-bookings-list" class="nav-tab-btn flex flex-col items-center justify-center w-12 h-12 text-gray-400 hover:text-caramel transition-all relative">
+                <i class="fa-regular fa-calendar-check text-lg"></i>
+                <span class="text-[9px] font-bold mt-1">日程</span>
+                <span id="booking-badge" class="hidden absolute top-1 right-2 w-2 h-2 bg-red-500 rounded-full"></span>
+            </button>
+
+            <!-- 我的 Tab -->
+            <button onclick="navigateTo('profile')" id="tab-profile" class="nav-tab-btn flex flex-col items-center justify-center w-12 h-12 text-gray-400 hover:text-caramel transition-all">
+                <i class="fa-regular fa-user text-lg"></i>
+                <span class="text-[9px] font-bold mt-1">個人</span>
+            </button>
+        </nav>
+
+        <!-- 自訂美化提示訊息 (Toast) -->
+        <div id="toast-message" class="hidden absolute bottom-20 left-1/2 -translate-x-1/2 bg-charcoal/90 text-white text-xs px-4 py-2.5 rounded-xl shadow-lg z-50 text-center whitespace-nowrap opacity-0 transition-opacity duration-300">
+            已加入收藏！
+        </div>
+
+    </div>
+
+    <!-- Javascript 驅動邏輯 -->
+    <script>
+        // ================= 全局狀態與模擬資料數據庫 =================
+        let currentView = 'home';
+        let isCameraActive = false;
+        let stream = null;
+        let selectedArtistName = 'Emily (總監美甲師)';
+        let selectedDate = '';
+        let selectedTimeSlot = '';
+        let selectedService = '';
+        let selectedPrice = 0;
+        let currentStudioDetailId = null;
+
+        // 當前選取的地區與搜尋關鍵字
+        let currentRegionName = '雙北地區';
+        let currentSearchQuery = '';
+        let activeTagFilter = '全部';
+
+        // 模擬工作室數據集
+        const studiosData = [
+            {
+                id: 'mist-nail',
+                name: 'Nail Studio 🤍 迷霧美甲',
+                region: '雙北地區',
+                district: '大安區',
+                rating: 4.9,
+                reviewsCount: 128,
+                priceMin: 1200,
+                address: '台北市大安區忠孝東路四段 181 巷 3 號 1 樓',
+                intro: '專注於日系精緻手繪與晶透感凝膠美甲。採用日本進口環保無毒凝膠，讓每一位顧客都能享受安心、獨一無二的專屬設計。',
+                cover: 'https://images.unsplash.com/photo-1604654894610-df63bc536371?auto=format&fit=crop&w=500&q=80',
+                tags: ['日系', '貓眼']
+            },
+            {
+                id: 'amber-nail',
+                name: 'Amber 琥珀美學工作室',
+                region: '雙北地區',
+                district: '中山區',
+                rating: 4.8,
+                reviewsCount: 94,
+                priceMin: 1400,
+                address: '台北市中山區南京東路二段 45 號 2 樓',
+                intro: '獨特定製大理石暈染與金箔點綴藝術。這裡不僅僅是美甲，更是展現你獨創個性的微縮畫廊。',
+                cover: 'https://images.unsplash.com/photo-1632345031435-8797b2d58045?auto=format&fit=crop&w=500&q=80',
+                tags: ['法式', '手繪']
+            },
+            {
+                id: 'aurora-nail',
+                name: 'Aurora 極光星空工作室',
+                region: '台中市',
+                district: '西屯區',
+                rating: 4.7,
+                reviewsCount: 65,
+                priceMin: 1100,
+                address: '台中市西屯區逢甲路 20 號',
+                intro: '主打宇宙極光、深邃貓眼、魔鏡粉立體雕刻。專為喜愛奢華迷幻感的您設計！',
+                cover: 'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?auto=format&fit=crop&w=500&q=80',
+                tags: ['貓眼']
+            }
+        ];
+
+        // 模擬本季大熱款式數據集
+        const stylesData = [
+            {
+                id: 'style-1',
+                title: '微醺冰透暈染',
+                tag: '日系',
+                cover: 'https://images.unsplash.com/photo-1607779097040-26e80aa78e66?auto=format&fit=crop&w=500&q=80'
+            },
+            {
+                id: 'style-2',
+                title: '優雅焦糖法式',
+                tag: '法式',
+                cover: 'https://images.unsplash.com/photo-1519014816548-bf5fe059798b?auto=format&fit=crop&w=500&q=80'
+            },
+            {
+                id: 'style-3',
+                title: '貓眼炫光夜空',
+                tag: '貓眼',
+                cover: 'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?auto=format&fit=crop&w=500&q=80'
+            },
+            {
+                id: 'style-4',
+                title: '微糖手繪小雛菊',
+                tag: '手繪',
+                cover: 'https://images.unsplash.com/photo-1604654894610-df63bc536371?auto=format&fit=crop&w=500&q=80'
+            }
+        ];
+
+        // 模擬當前使用者收藏與預約資料 (儲存在記憶體/可用 LocalStorage 進一步實現)
+        let favoriteStudios = ['mist-nail']; // 預設收藏第一個
+        let favoriteStyles = [];
+        let scheduledAppointments = [
+            {
+                id: 'ap-1',
+                studioName: 'Nail Studio 🤍 迷霧美甲',
+                serviceName: '單色/跳色輕美甲 (含基本保養)',
+                artist: 'Tiffany (資深美甲師)',
+                datetime: '2026/06/10 14:30',
+                price: 1200,
+                status: 'upcoming'
+            }
+        ];
+
+        // 手部模特照片陣列 (可自由切換)
+        const handModels = [
+            'https://images.unsplash.com/photo-1604654894610-df63bc536371?auto=format&fit=crop&w=600&q=80',
+            'https://images.unsplash.com/photo-1632345031435-8797b2d58045?auto=format&fit=crop&w=600&q=80',
+            'https://images.unsplash.com/photo-1607779097040-26e80aa78e66?auto=format&fit=crop&w=600&q=80'
+        ];
+        let currentHandModelIndex = 0;
+
+        // AR 試戴指甲款式組合預設
+        const nailPresets = {
+            cateye: {
+                color: '#7A5C43',
+                background: 'linear-gradient(135deg, #7A5C43 0%, #D2B48C 50%, #7A5C43 100%)',
+                boxShadow: 'inset 0 2px 4px rgba(255,255,255,0.4), 0 0 6px rgba(210,180,140,0.8)'
+            },
+            gradient: {
+                color: '#E6C5C3',
+                background: 'linear-gradient(180deg, #E6C5C3 20%, #F7F4EF 100%)',
+                boxShadow: 'inset 0 2px 4px rgba(255,255,255,0.3)'
+            },
+            french: {
+                color: '#F7F4EF',
+                background: 'radial-gradient(circle at top, #F7F4EF 25%, #E6C5C3 30%)',
+                boxShadow: 'inset 0 1px 3px rgba(255,255,255,0.5)'
+            },
+            solid: {
+                color: '#2C2A29',
+                background: '#2C2A29',
+                boxShadow: 'inset 0 2px 4px rgba(255,255,255,0.2)'
+            }
+        };
+
+        // ================= STREAMING_CHUNK: Activating camera, booking systems, and interactive UI logic... =================
+        // 初始化應用
+        window.onload = function() {
+            renderStudios();
+            renderStyles();
+            renderFavorites();
+            renderAppointments();
+            generateDaysForBooking();
+            checkBookingBadge();
+        }
+
+        // 1. 導覽控制器 (Router)
+        function navigateTo(viewId) {
+            // 隱藏所有分頁面
+            const panels = document.querySelectorAll('.view-panel');
+            panels.forEach(p => p.classList.add('hidden'));
+
+            // 顯示目標分頁
+            const targetPanel = document.getElementById(`view-${viewId}`);
+            if (targetPanel) {
+                targetPanel.classList.remove('hidden');
+            }
+
+            // 更新底部導覽按鈕視覺效果
+            const tabs = document.querySelectorAll('.nav-tab-btn');
+            tabs.forEach(tab => {
+                tab.classList.remove('text-caramel');
+                tab.classList.add('text-gray-400');
+            });
+
+            // 如果不是內建子分頁，高亮底部 Tab
+            const activeTab = document.getElementById(`tab-${viewId}`);
+            if (activeTab) {
+                activeTab.classList.remove('text-gray-400');
+                activeTab.classList.add('text-caramel');
+            } else if (viewId === 'studio' || viewId === 'booking') {
+                // 工作室頁或預約流，仍高亮首頁 Tab
+                document.getElementById('tab-home').classList.remove('text-gray-400');
+                document.getElementById('tab-home').classList.add('text-caramel');
+            }
+
+            // 特殊邏輯處理 (切離 AR 試甲時關閉鏡頭省電)
+            if (viewId !== 'ar') {
+                stopCamera();
+            }
+
+            // 切換至頂部 Header 標題與樣式微調
+            const mainHeader = document.getElementById('main-header');
+            if (viewId === 'artist-dashboard' || viewId === 'ar') {
+                mainHeader.classList.add('shadow-sm');
+            } else {
+                mainHeader.classList.remove('shadow-sm');
+            }
+
+            currentView = viewId;
+            document.querySelector('main').scrollTop = 0; // 置頂
+        }
+
+        // 2. 地區選擇與篩選邏輯
+        function toggleRegionModal() {
+            const modal = document.getElementById('region-modal');
+            modal.classList.toggle('hidden');
+        }
+
+        function selectRegion(region) {
+            currentRegionName = region;
+            document.getElementById('current-region').innerText = region;
+            toggleRegionModal();
+            renderStudios(); // 重新過濾渲染
+            toggleToast(`已切換區域至：${region}`);
+        }
+
+        // 3. 即時過濾搜尋邏輯 (美甲師、工作室)
+        function filterHomeContent() {
+            currentSearchQuery = document.getElementById('home-search').value.toLowerCase();
+            renderStudios();
+            renderStyles();
+        }
+
+        // 熱門標籤按鈕篩選
+        function filterByTag(tag) {
+            activeTagFilter = tag;
+            // 恢復所有按鈕普通樣式，僅高亮選中的
+            const tagIds = ['tag-all', 'tag-glass', 'tag-french', 'tag-cateye', 'tag-hand'];
+            tagIds.forEach(id => {
+                const btn = document.getElementById(id);
+                if (btn) {
+                    btn.className = "bg-white border border-gray-200 text-gray-600 text-xs px-4 py-1.5 rounded-full whitespace-nowrap cursor-pointer hover:border-oatmeal hover:text-caramel transition";
+                }
+            });
+
+            // 高亮選中
+            let targetId = 'tag-all';
+            if (tag === '日系') targetId = 'tag-glass';
+            else if (tag === '法式') targetId = 'tag-french';
+            else if (tag === '貓眼') targetId = 'tag-cateye';
+            else if (tag === '手繪') targetId = 'tag-hand';
+            
+            const targetBtn = document.getElementById(targetId);
+            if (targetBtn) {
+                targetBtn.className = "bg-caramel text-white text-xs px-4 py-1.5 rounded-full whitespace-nowrap shadow-sm cursor-pointer transition";
+            }
+
+            renderStudios();
+            renderStyles();
+        }
+
+        // 4. 動態渲染熱門工作室卡片
+        function renderStudios() {
+            const container = document.getElementById('studios-container');
+            container.innerHTML = '';
+
+            // 進行條件過濾 (地區 & 關鍵字 & 標籤)
+            const filtered = studiosData.filter(s => {
+                const matchRegion = s.region === currentRegionName;
+                const matchSearch = s.name.toLowerCase().includes(currentSearchQuery) || s.intro.toLowerCase().includes(currentSearchQuery);
+                
+                let matchTag = true;
+                if (activeTagFilter !== '全部') {
+                    matchTag = s.tags.includes(activeTagFilter);
+                }
+                
+                return matchRegion && matchSearch && matchTag;
+            });
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="w-full text-center py-8 text-xs text-gray-400">
+                        目前此地區沒有符合篩選條件的工作室。
+                    </div>
+                `;
+                return;
+            }
+
+            filtered.forEach(s => {
+                const isFav = favoriteStudios.includes(s.id);
+                const favClass = isFav ? 'text-red-500 fa-solid' : 'text-gray-400 fa-regular';
+
+                const card = document.createElement('div');
+                card.className = "bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden w-64 shrink-0 transition hover:shadow-md cursor-pointer";
+                card.innerHTML = `
+                    <div class="h-36 bg-gray-200 relative">
+                        <img src="${s.cover}" alt="${s.name}" class="w-full h-full object-cover" onclick="openStudioDetail('${s.id}')">
+                        <span onclick="toggleFavoriteStudio('${s.id}', event)" class="absolute top-2 right-2 bg-white/90 p-1.5 rounded-full text-xs shadow-sm transition hover:scale-105">
+                            <i class="${favClass} fa-heart"></i>
+                        </span>
+                    </div>
+                    <div class="p-3 space-y-1" onclick="openStudioDetail('${s.id}')">
+                        <div class="flex justify-between items-center">
+                            <span class="text-xs text-gray-400">${s.district}</span>
+                            <div class="flex items-center text-amber-500 text-xs">
+                                <i class="fa-solid fa-star mr-1"></i><span>${s.rating}</span><span class="text-gray-300 ml-0.5">(${s.reviewsCount})</span>
+                            </div>
+                        </div>
+                        <h5 class="text-sm font-bold text-gray-800 truncate">${s.name}</h5>
+                        <p class="text-xs text-caramel font-medium">NT$ ${s.priceMin} 起</p>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        // 5. 動態渲染風格款式格子
+        function renderStyles() {
+            const grid = document.getElementById('styles-grid');
+            grid.innerHTML = '';
+
+            const filtered = stylesData.filter(s => {
+                const matchSearch = s.title.toLowerCase().includes(currentSearchQuery);
+                let matchTag = true;
+                if (activeTagFilter !== '全部') {
+                    matchTag = s.tag === activeTagFilter;
+                }
+                return matchSearch && matchTag;
+            });
+
+            if (filtered.length === 0) {
+                grid.innerHTML = `<div class="col-span-2 text-center py-6 text-xs text-gray-400">沒有找到相符的風格款式</div>`;
+                return;
+            }
+
+            filtered.forEach(style => {
+                const isFav = favoriteStyles.includes(style.id);
+                const favClass = isFav ? 'text-red-500 fa-solid' : 'text-gray-400 fa-regular';
+
+                const card = document.createElement('div');
+                card.className = "bg-white rounded-xl overflow-hidden shadow-sm border border-gray-100 group cursor-pointer hover:shadow-md transition";
+                card.innerHTML = `
+                    <div class="h-40 bg-gray-100 relative overflow-hidden">
+                        <img src="${style.cover}" alt="${style.title}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" onclick="applyStyleToAR('${style.id}')">
+                        <span onclick="toggleFavoriteStyle('${style.id}', event)" class="absolute top-2 right-2 bg-white/80 p-1.5 rounded-full text-xs shadow-sm transition hover:scale-110">
+                            <i class="${favClass} fa-heart"></i>
+                        </span>
+                    </div>
+                    <div class="p-2.5 flex justify-between items-center" onclick="applyStyleToAR('${style.id}')">
+                        <span class="text-xs font-semibold text-gray-700 truncate">${style.title}</span>
+                        <span class="text-[9px] bg-oatmeal-light text-caramel px-2 py-0.5 rounded font-bold">${style.tag}</span>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        // 6. 工作室詳細頁跳轉與載入
+        function openStudioDetail(studioId) {
+            currentStudioDetailId = studioId;
+            const studio = studiosData.find(s => s.id === studioId);
+            if (!studio) return;
+
+            // 置換封面與文字
+            document.getElementById('studio-cover').src = studio.cover;
+            document.getElementById('studio-name').innerText = studio.name;
+            document.getElementById('studio-rating').innerText = studio.rating;
+            document.getElementById('studio-tag').innerText = studio.district;
+            document.getElementById('studio-address').innerHTML = `<i class="fa-solid fa-location-dot mr-1 text-gray-400"></i> ${studio.address}`;
+            document.getElementById('studio-intro').innerText = studio.intro;
+
+            // 愛心收藏按鈕綁定
+            const favBtn = document.getElementById('studio-fav-btn');
+            favBtn.onclick = function(e) { toggleFavoriteStudio(studio.id, e); updateStudioDetailFavBtn(studio.id); };
+            updateStudioDetailFavBtn(studio.id);
+
+            navigateTo('studio');
+        }
+
+        function updateStudioDetailFavBtn(studioId) {
+            const favBtn = document.getElementById('studio-fav-btn');
+            const isFav = favoriteStudios.includes(studioId);
+            if (isFav) {
+                favBtn.className = "absolute top-4 right-4 bg-white/95 backdrop-blur p-2 rounded-full text-red-500 hover:scale-105 transition shadow-sm";
+                favBtn.innerHTML = `<i class="fa-solid fa-heart text-lg"></i>`;
+            } else {
+                favBtn.className = "absolute top-4 right-4 bg-white/80 backdrop-blur p-2 rounded-full text-gray-400 hover:text-red-500 hover:scale-105 transition shadow-sm";
+                favBtn.innerHTML = `<i class="fa-regular fa-heart text-lg"></i>`;
+            }
+        }
+
+        // 7. 開啟預約流程介面與資訊載入
+        function openBookingFlow(serviceName, price) {
+            selectedService = serviceName;
+            selectedPrice = price;
+
+            document.getElementById('booking-service-title').innerText = serviceName;
+            document.getElementById('booking-service-price').innerText = `NT$ ${price.toLocaleString()}`;
+
+            // 重設美甲師與日期選擇的預設值
+            selectedArtistName = 'Emily (技術總監)';
+            const cards = document.querySelectorAll('.booking-artist-card');
+            cards.forEach(c => {
+                c.className = "booking-artist-card border border-gray-100 hover:border-oatmeal bg-white p-3 rounded-xl text-center cursor-pointer transition";
+            });
+            cards[0].className = "booking-artist-card border border-caramel bg-oatmeal-light/50 p-3 rounded-xl text-center cursor-pointer transition"; // 默認大師
+
+            // 預先選中第一個日期與第一個時間
+            setTimeout(() => {
+                const firstDayBtn = document.querySelector('.booking-day-btn');
+                if (firstDayBtn) firstDayBtn.click();
+                const firstTimeBtn = document.querySelector('.booking-time-btn');
+                if (firstTimeBtn) firstTimeBtn.click();
+            }, 50);
+
+            navigateTo('booking');
+        }
+
+        // 預約流程：美甲師指定
+        function selectArtist(name, element) {
+            selectedArtistName = name;
+            const cards = document.querySelectorAll('.booking-artist-card');
+            cards.forEach(c => {
+                c.className = "booking-artist-card border border-gray-100 hover:border-oatmeal bg-white p-3 rounded-xl text-center cursor-pointer transition";
+            });
+            element.className = "booking-artist-card border border-caramel bg-oatmeal-light/50 p-3 rounded-xl text-center cursor-pointer transition";
+        }
+
+        // 動態生成未來 7 天日期按鈕
+        function generateDaysForBooking() {
+            const container = document.getElementById('booking-days-container');
+            container.innerHTML = '';
+            
+            const weeks = ['日', '一', '二', '三', '四', '五', '六'];
+            const today = new Date();
+
+            for (let i = 0; i < 7; i++) {
+                const futureDate = new Date(today);
+                futureDate.setDate(today.getDate() + i);
+
+                const year = futureDate.getFullYear();
+                const month = String(futureDate.getMonth() + 1).padStart(2, '0');
+                const dateVal = String(futureDate.getDate()).padStart(2, '0');
+                const dayStr = `${month}/${dateVal}`;
+                const fullDayStr = `${year}/${month}/${dateVal}`;
+                const weekStr = weeks[futureDate.getDay()];
+
+                const btn = document.createElement('div');
+                btn.onclick = function() { selectBookingDay(fullDayStr, this); };
+                btn.className = "booking-day-btn shrink-0 w-14 p-2.5 bg-white border border-gray-100 rounded-xl text-center cursor-pointer hover:border-oatmeal transition";
+                btn.innerHTML = `
+                    <span class="text-[10px] text-gray-400 block">${weekStr}</span>
+                    <span class="text-xs font-bold text-gray-800 block mt-1">${dayStr}</span>
+                `;
+                container.appendChild(btn);
+            }
+        }
+
+        function selectBookingDay(dateStr, element) {
+            selectedDate = dateStr;
+            const btns = document.querySelectorAll('.booking-day-btn');
+            btns.forEach(b => {
+                b.className = "booking-day-btn shrink-0 w-14 p-2.5 bg-white border border-gray-100 rounded-xl text-center cursor-pointer hover:border-oatmeal transition";
+            });
+            element.className = "booking-day-btn shrink-0 w-14 p-2.5 bg-oatmeal-light border border-caramel rounded-xl text-center cursor-pointer transition";
+        }
+
+        function selectTime(timeStr, element) {
+            selectedTimeSlot = timeStr;
+            const btns = document.querySelectorAll('.booking-time-btn');
+            btns.forEach(b => {
+                b.className = "booking-time-btn p-2 bg-white border border-gray-100 hover:border-oatmeal rounded-xl text-xs transition";
+            });
+            element.className = "booking-time-btn p-2 bg-caramel text-white rounded-xl text-xs transition";
+        }
+
+        // 確認送出預約
+        function confirmAppointment() {
+            if (!selectedDate || !selectedTimeSlot) {
+                toggleToast('請先選擇合適的預約日期與時間時段！');
+                return;
+            }
+
+            const currentStudio = studiosData.find(s => s.id === currentStudioDetailId) || studiosData[0];
+            const finalNote = document.getElementById('booking-note').value;
+
+            // 1. 新增到行事曆日程中
+            const newAppointment = {
+                id: 'ap-' + Date.now(),
+                studioName: currentStudio.name,
+                serviceName: selectedService,
+                artist: selectedArtistName,
+                datetime: `${selectedDate} ${selectedTimeSlot}`,
+                price: selectedPrice,
+                status: 'upcoming',
+                note: finalNote
+            };
+            scheduledAppointments.unshift(newAppointment);
+
+            // 2. 更新成功資訊彈窗並顯示
+            document.getElementById('success-studio').innerText = currentStudio.name;
+            document.getElementById('success-service').innerText = selectedService;
+            document.getElementById('success-artist').innerText = selectedArtistName;
+            document.getElementById('success-datetime').innerText = `${selectedDate} ${selectedTimeSlot}`;
+
+            document.getElementById('booking-success-modal').classList.remove('hidden');
+            
+            // 3. 觸發系統更新
+            renderAppointments();
+            checkBookingBadge();
+            
+            // 清空備註欄
+            document.getElementById('booking-note').value = '';
+        }
+
+        function closeSuccessAndGoAppointments() {
+            document.getElementById('booking-success-modal').classList.add('hidden');
+            navigateTo('bookings-list');
+        }
+
+        // 8. 收藏功能管理 (Studios & Styles)
+        function toggleFavoriteStudio(studioId, event) {
+            if (event) event.stopPropagation();
+            
+            const index = favoriteStudios.indexOf(studioId);
+            if (index > -1) {
+                favoriteStudios.splice(index, 1);
+                toggleToast('已從收藏工作室中移除');
+            } else {
+                favoriteStudios.push(studioId);
+                toggleToast('⭐ 已加入您的收藏工作室清單');
+            }
+            renderStudios();
+            renderFavorites();
+        }
+
+        function toggleFavoriteStyle(styleId, event) {
+            if (event) event.stopPropagation();
+
+            const index = favoriteStyles.indexOf(styleId);
+            if (index > -1) {
+                favoriteStyles.splice(index, 1);
+                toggleToast('已從收藏款式中移除');
+            } else {
+                favoriteStyles.push(styleId);
+                toggleToast('💖 款式已收藏，可至收藏頁查看');
+            }
+            renderStyles();
+            renderFavorites();
+        }
+
+        function toggleFavTab(type) {
+            const studioTab = document.getElementById('fav-studios-tab');
+            const styleTab = document.getElementById('fav-styles-tab');
+            const studioList = document.getElementById('fav-studios-list');
+            const styleList = document.getElementById('fav-styles-list');
+
+            if (type === 'studios') {
+                studioTab.className = "flex-1 py-2 text-xs font-bold text-caramel border-b-2 border-caramel text-center";
+                styleTab.className = "flex-1 py-2 text-xs font-bold text-gray-400 border-b-2 border-transparent text-center";
+                studioList.classList.remove('hidden');
+                styleList.classList.add('hidden');
+            } else {
+                styleTab.className = "flex-1 py-2 text-xs font-bold text-caramel border-b-2 border-caramel text-center";
+                studioTab.className = "flex-1 py-2 text-xs font-bold text-gray-400 border-b-2 border-transparent text-center";
+                styleList.classList.remove('hidden');
+                studioList.classList.add('hidden');
+            }
+        }
+
+        function renderFavorites() {
+            // A. 渲染收藏的工作室
+            const studiosContainer = document.getElementById('fav-studios-list');
+            studiosContainer.innerHTML = '';
+
+            const favStudios = studiosData.filter(s => favoriteStudios.includes(s.id));
+            if (favStudios.length === 0) {
+                studiosContainer.innerHTML = `
+                    <div class="text-center py-12 text-gray-300 space-y-2">
+                        <i class="fa-regular fa-heart text-4xl block"></i>
+                        <p class="text-xs">目前沒有收藏的工作室喔！</p>
+                    </div>
+                `;
+            } else {
+                favStudios.forEach(s => {
+                    const item = document.createElement('div');
+                    item.className = "bg-white p-3 rounded-xl border border-gray-100 flex space-x-3 cursor-pointer hover:shadow-sm transition";
+                    item.onclick = function() { openStudioDetail(s.id); };
+                    item.innerHTML = `
+                        <img src="${s.cover}" class="w-16 h-16 rounded-lg object-cover shrink-0" alt="Cover">
+                        <div class="flex-1 min-w-0 space-y-1">
+                            <h5 class="text-xs font-bold text-gray-800 truncate">${s.name}</h5>
+                            <p class="text-[10px] text-gray-400"><i class="fa-solid fa-location-dot mr-1"></i>${s.district} • ${s.region}</p>
+                            <span class="text-[10px] text-caramel font-semibold">NT$ ${s.priceMin} 起</span>
+                        </div>
+                        <button onclick="toggleFavoriteStudio('${s.id}', event)" class="self-center text-red-500 hover:scale-110 transition"><i class="fa-solid fa-heart"></i></button>
+                    `;
+                    studiosContainer.appendChild(item);
+                });
+            }
+
+            // B. 渲染收藏的款式
+            const stylesContainer = document.getElementById('fav-styles-list');
+            stylesContainer.innerHTML = '';
+
+            const favStyles = stylesData.filter(s => favoriteStyles.includes(s.id));
+            if (favStyles.length === 0) {
+                stylesContainer.innerHTML = `
+                    <div class="col-span-2 text-center py-12 text-gray-300 space-y-2">
+                        <i class="fa-regular fa-heart text-4xl block"></i>
+                        <p class="text-xs">尚無收藏任何款式造型</p>
+                    </div>
+                `;
+            } else {
+                favStyles.forEach(style => {
+                    const item = document.createElement('div');
+                    item.className = "bg-white rounded-xl overflow-hidden shadow-sm border border-gray-100";
+                    item.innerHTML = `
+                        <div class="h-32 bg-gray-100 relative">
+                            <img src="${style.cover}" class="w-full h-full object-cover">
+                            <span onclick="toggleFavoriteStyle('${style.id}', event)" class="absolute top-2 right-2 bg-white/90 p-1 rounded-full text-xs text-red-500 shadow-sm">
+                                <i class="fa-solid fa-heart"></i>
+                            </span>
+                        </div>
+                        <div class="p-2 flex justify-between items-center">
+                            <span class="text-xs font-semibold text-gray-700 truncate">${style.title}</span>
+                            <button onclick="applyStyleToAR('${style.id}')" class="text-[10px] bg-oatmeal text-white px-2 py-0.5 rounded">試戴</button>
+                        </div>
+                    `;
+                    stylesContainer.appendChild(item);
+                });
+            }
+        }
+
+        // 9. 預約排程頁 Tab 與渲染
+        function toggleBookingTab(type) {
+            const activeTab = document.getElementById('booking-active-tab');
+            const historyTab = document.getElementById('booking-history-tab');
+            const activeContainer = document.getElementById('upcoming-bookings-container');
+            const historyContainer = document.getElementById('past-bookings-container');
+
+            if (type === 'upcoming') {
+                activeTab.className = "flex-1 py-2 text-xs font-bold text-caramel border-b-2 border-caramel text-center";
+                historyTab.className = "flex-1 py-2 text-xs font-bold text-gray-400 border-b-2 border-transparent text-center";
+                activeContainer.classList.remove('hidden');
+                historyContainer.classList.add('hidden');
+            } else {
+                historyTab.className = "flex-1 py-2 text-xs font-bold text-caramel border-b-2 border-caramel text-center";
+                activeTab.className = "flex-1 py-2 text-xs font-bold text-gray-400 border-b-2 border-transparent text-center";
+                historyContainer.classList.remove('hidden');
+                activeContainer.classList.add('hidden');
+            }
+        }
+
+        function renderAppointments() {
+            const container = document.getElementById('upcoming-bookings-container');
+            container.innerHTML = '';
+
+            const upcoming = scheduledAppointments.filter(ap => ap.status === 'upcoming');
+            if (upcoming.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-12 text-gray-300 space-y-2 bg-white rounded-2xl border border-gray-100">
+                        <i class="fa-regular fa-calendar-xmark text-4xl block"></i>
+                        <p class="text-xs">目前沒有預定進行中的美甲行程</p>
+                        <button onclick="navigateTo('home')" class="mt-2 bg-caramel text-white text-xs px-4 py-1.5 rounded-full">探索尋找美甲師</button>
+                    </div>
+                `;
+            } else {
+                upcoming.forEach(ap => {
+                    const card = document.createElement('div');
+                    card.className = "bg-white border border-gray-100 rounded-2xl p-4 shadow-sm relative overflow-hidden";
+                    card.innerHTML = `
+                        <!-- 裝飾緞帶 -->
+                        <div class="absolute top-0 left-0 w-2.5 h-full bg-caramel"></div>
+                        <div class="pl-3 space-y-3">
+                            <div class="flex justify-between items-start border-b pb-2.5 border-dashed border-gray-100">
+                                <div>
+                                    <h4 class="text-xs font-bold text-gray-800">${ap.studioName}</h4>
+                                    <span class="text-[9px] bg-oatmeal-light text-caramel px-2 py-0.5 rounded-full mt-1 inline-block font-semibold">預約已排定</span>
+                                </div>
+                                <span class="text-xs font-bold text-caramel">NT$ ${ap.price.toLocaleString()}</span>
+                            </div>
+                            <div class="text-[11px] text-gray-500 space-y-1">
+                                <p><i class="fa-regular fa-calendar mr-2 text-gray-400"></i> ${ap.datetime}</p>
+                                <p><i class="fa-regular fa-user mr-2 text-gray-400"></i> 美甲設計師：${ap.artist}</p>
+                                <p><i class="fa-solid fa-wand-magic-sparkles mr-2 text-gray-400"></i> 方案：${ap.serviceName}</p>
+                                ${ap.note ? `<p><i class="fa-regular fa-comment mr-2 text-gray-400"></i> 備註: <span class="text-gray-400 font-normal italic">${ap.note}</span></p>` : ''}
+                            </div>
+                            <div class="flex space-x-2 pt-1 text-center">
+                                <button onclick="cancelAppointment('${ap.id}')" class="flex-1 border border-red-200 text-red-500 hover:bg-red-50 text-[10px] py-1.5 rounded-lg font-bold transition">取消預約</button>
+                                <button onclick="toggleToast('已將通知與預訂地址地圖發送至您的電話簡訊')" class="flex-1 bg-oatmeal-light text-caramel text-[10px] py-1.5 rounded-lg font-bold transition">導航與地址</button>
+                            </div>
+                        </div>
+                    `;
+                    container.appendChild(card);
+                });
+            }
+        }
+
+        function cancelAppointment(id) {
+            // 使用自訂 UI 提示來替代 confirm
+            if (confirm("您確認要取消此筆精緻美甲預約行程嗎？此操作不可逆。")) {
+                scheduledAppointments = scheduledAppointments.filter(ap => ap.id !== id);
+                renderAppointments();
+                checkBookingBadge();
+                toggleToast('❌ 預約已成功取消');
+            }
+        }
+
+        function checkBookingBadge() {
+            const badge = document.getElementById('booking-badge');
+            const upcoming = scheduledAppointments.filter(ap => ap.status === 'upcoming');
+            if (upcoming.length > 0) {
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+
+        // 10. AR 試甲的核心邏輯與硬體控制
+        function toggleCamera() {
+            if (isCameraActive) {
+                stopCamera();
+            } else {
+                startCamera();
+            }
+        }
+
+        function startCamera() {
+            const video = document.getElementById('ar-video');
+            const fallback = document.getElementById('ar-fallback');
+            const btnText = document.getElementById('camera-btn-text');
+            const btnIcon = document.getElementById('camera-btn-icon');
+
+            if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } })
+                    .then(function(s) {
+                        stream = s;
+                        video.srcObject = s;
+                        video.classList.remove('hidden');
+                        fallback.classList.add('hidden');
+                        isCameraActive = true;
+                        btnText.innerText = "切換至圖片";
+                        btnIcon.className = "fa-solid fa-image";
+                        toggleToast('📷 相機已啟動，請將指甲對準畫面黃金格位');
+                    })
+                    .catch(function(err) {
+                        console.error("相機權限受限: ", err);
+                        toggleToast('⚠️ 無法取得相機權限，採用高解析美學手模底圖');
+                        fallback.classList.remove('hidden');
+                        video.classList.add('hidden');
+                    });
+            } else {
+                toggleToast('⚠️ 您的瀏覽器不支援相機模組');
+            }
+        }
+
+        function stopCamera() {
+            const video = document.getElementById('ar-video');
+            const fallback = document.getElementById('ar-fallback');
+            const btnText = document.getElementById('camera-btn-text');
+            const btnIcon = document.getElementById('camera-btn-icon');
+
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+                stream = null;
+            }
+            video.srcObject = null;
+            video.classList.add('hidden');
+            fallback.classList.remove('hidden');
+            isCameraActive = false;
+            btnText.innerText = "啟動相機";
+            btnIcon.className = "fa-solid fa-camera";
+        }
+
+        // 更換手部模特底圖
+        function switchARModel() {
+            if (isCameraActive) {
+                stopCamera();
+            }
+            currentHandModelIndex = (currentHandModelIndex + 1) % handModels.length;
+            document.getElementById('ar-fallback-img').src = handModels[currentHandModelIndex];
+            toggleToast(`已更換為第 ${currentHandModelIndex + 1} 號美學手模底色`);
+        }
+
+        // 切換 AR 試戴風格樣式組合
+        function selectNailPreset(presetName) {
+            // 點選 Tab 效果高亮
+            const btns = document.querySelectorAll('.preset-tab-btn');
+            btns.forEach(b => {
+                b.className = "preset-tab-btn shrink-0 bg-gray-100 text-gray-500 text-xs px-4 py-1.5 rounded-full font-medium transition";
+            });
+
+            const preset = nailPresets[presetName];
+            if (!preset) return;
+
+            // 針對當前高亮按鈕調整樣式
+            event.target.className = "preset-tab-btn shrink-0 bg-oatmeal text-white text-xs px-4 py-1.5 rounded-full font-medium transition";
+
+            // 設定拾色器與 Hex 文字
+            document.getElementById('nail-color-picker').value = preset.color;
+            document.getElementById('nail-color-hex').innerText = preset.color.toUpperCase();
+
+            // 套用指甲樣式
+            applyNailStyleToUI(preset.background, preset.boxShadow);
+        }
+
+        // 將設計庫中的款式套用到 AR
+        function applyStyleToAR(styleId) {
+            const style = stylesData.find(s => s.id === styleId);
+            if (!style) return;
+
+            // 根據名稱模糊匹配預設
+            if (style.title.includes('貓眼')) {
+                selectNailPreset('cateye');
+            } else if (style.title.includes('暈染')) {
+                selectNailPreset('gradient');
+            } else if (style.title.includes('法式')) {
+                selectNailPreset('french');
+            } else {
+                selectNailPreset('solid');
+            }
+
+            navigateTo('ar');
+            toggleToast(`✨ 已載入「${style.title}」至您的 AR 試戴面板`);
+        }
+
+        // 監聽調色盤即時渲染
+        function updateNailAppearance() {
+            const color = document.getElementById('nail-color-picker').value;
+            document.getElementById('nail-color-hex').innerText = color.toUpperCase();
+            
+            // 取得形狀
+            const shape = document.getElementById('nail-shape-picker').value;
+            let borderRadius = "10px 10px 0 0";
+            if (shape === 'square') {
+                borderRadius = "4px 4px 0 0";
+            } else if (shape === 'stiletto') {
+                borderRadius = "14px 14px 0 0";
+            }
+
+            // 更新背景色 (純色或搭配拾色器的基礎渲染)
+            const background = `linear-gradient(135deg, ${color} 0%, #D2B48C 100%)`;
+            const boxShadow = 'inset 0 2px 4px rgba(255,255,255,0.4)';
+
+            const nails = ['nail-thumb', 'nail-index', 'nail-middle', 'nail-ring', 'nail-pinky'];
+            nails.forEach(nId => {
+                const el = document.getElementById(nId);
+                el.style.background = background;
+                el.style.boxShadow = boxShadow;
+                el.style.borderTopLeftRadius = (nId === 'nail-thumb') ? '12px' : '10px';
+                el.style.borderTopRightRadius = (nId === 'nail-thumb') ? '12px' : '10px';
+                if (shape === 'square') {
+                    el.style.borderRadius = "4px 4px 0 0";
+                } else if (shape === 'stiletto') {
+                    el.style.borderRadius = "20px 20px 0 0";
+                }
+            });
+        }
+
+        function applyNailStyleToUI(background, boxShadow) {
+            const nails = ['nail-thumb', 'nail-index', 'nail-middle', 'nail-ring', 'nail-pinky'];
+            const shape = document.getElementById('nail-shape-picker').value;
+
+            nails.forEach(nId => {
+                const el = document.getElementById(nId);
+                el.style.background = background;
+                el.style.boxShadow = boxShadow;
+                if (shape === 'square') {
+                    el.style.borderRadius = "4px 4px 0 0";
+                } else if (shape === 'stiletto') {
+                    el.style.borderRadius = "20px 20px 0 0";
+                }
+            });
+        }
+
+        // 控制指甲大小比例與位置偏移
+        function adjustNailScale(val) {
+            document.getElementById('scale-value').innerText = `${val}x`;
+            const nails = ['nail-thumb', 'nail-index', 'nail-middle', 'nail-ring', 'nail-pinky'];
+            
+            // 基礎大小定義
+            const originalSizes = {
+                'nail-thumb': { w: 22, h: 32 },
+                'nail-index': { w: 17, h: 26 },
+                'nail-middle': { w: 18, h: 28 },
+                'nail-ring': { w: 16, h: 26 },
+                'nail-pinky': { w: 14, h: 21 }
+            };
+
+            nails.forEach(nId => {
+                const el = document.getElementById(nId);
+                const base = originalSizes[nId];
+                el.style.width = `${Math.round(base.w * val)}px`;
+                el.style.height = `${Math.round(base.h * val)}px`;
+            });
+        }
+
+        function adjustNailOffset(val) {
+            document.getElementById('offset-value').innerText = `${val}px`;
+            const nails = ['nail-thumb', 'nail-index', 'nail-middle', 'nail-ring', 'nail-pinky'];
+            
+            // 基礎垂直 Top 值定義
+            const originalTops = {
+                'nail-thumb': 58,
+                'nail-index': 38,
+                'nail-middle': 32,
+                'nail-ring': 37,
+                'nail-pinky': 48
+            };
+
+            nails.forEach(nId => {
+                const el = document.getElementById(nId);
+                const baseTop = originalTops[nId];
+                // 使用百分比加上像素微調
+                el.style.top = `calc(${baseTop}% + ${val}px)`;
+            });
+        }
+
+        // AR 功能按鈕行為
+        function saveARStyleToFavorites() {
+            const color = document.getElementById('nail-color-picker').value;
+            // 隨機生成一個款式加到收藏
+            const newStyleId = 'style-custom-' + Date.now();
+            const newStyleObj = {
+                id: newStyleId,
+                title: `客製晶瑩 ${color.toUpperCase()}`,
+                tag: 'AR自訂',
+                cover: 'https://images.unsplash.com/photo-1607779097040-26e80aa78e66?auto=format&fit=crop&w=500&q=80'
+            };
+
+            stylesData.push(newStyleObj);
+            favoriteStyles.push(newStyleId);
+            renderFavorites();
+            renderStyles();
+            toggleToast('🎨 客製指尖已成功歸檔至「收藏款式」囉！');
+        }
+
+        function bookWithARStyle() {
+            const color = document.getElementById('nail-color-hex').innerText;
+            // 跳轉到精選第一個工作室的客製款服務
+            currentStudioDetailId = 'mist-nail';
+            openBookingFlow(`客製 AR 色調美甲設計 (選定色系: ${color})`, 2200);
+            toggleToast(`已為您攜帶自訂款式 ${color} 前往預約大師諮詢！`);
+        }
+
+        // 11. 雙端切換：創作者(B端)/消費者(C端)
+        function switchToArtistDashboard() {
+            navigateTo('artist-dashboard');
+            toggleToast('💼 歡迎回來，Emily！美甲師後台數據已更新。');
+        }
+
+        function switchToConsumerView() {
+            navigateTo('home');
+            toggleToast('🏠 已切換回消費者首頁');
+        }
+
+        // B端上架新款式
+        function toggleUploadModal() {
+            document.getElementById('upload-modal').classList.toggle('hidden');
+        }
+
+        function submitNewStyle() {
+            toggleUploadModal();
+            toggleToast('🚀 上架成功！AI 正在為該圖樣自動渲染 AR 貼合光柵軌跡...');
+        }
+
+        // 12. 輔助工具
+        function toggleToast(msg) {
+            const toast = document.getElementById('toast-message');
+            toast.innerText = msg;
+            toast.classList.remove('hidden');
+            // 動態淡入淡出
+            setTimeout(() => { toast.style.opacity = '1'; }, 10);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                setTimeout(() => { toast.classList.add('hidden'); }, 300);
+            }, 3000);
+        }
+
+        function toggleNotifications() {
+            document.getElementById('notification-panel').classList.toggle('hidden');
+        }
+
+        function clearNotifications() {
+            document.getElementById('notif-badge').classList.add('hidden');
+            document.getElementById('notification-panel').classList.add('hidden');
+            toggleToast('所有系統通知已被清除');
+        }
+
+        function openReviewModal() {
+            toggleToast('感謝您的五星評分！平台回饋積點 50 點已撥入您的錢包。');
+        }
+    </script>
+</body>
+</html>
